@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api } from "../api";
-import { extractPointers, Markdown } from "../markdown";
+import { extractPointers, Markdown, type Pointer } from "../markdown";
 import type { RefineContext, RunEntry, RunResults, SymbolInfo, TradeOverlay } from "../types";
 import EquityChart from "./EquityChart";
 
@@ -188,7 +188,12 @@ export default function BacktestView({
   const profitFactor = grossLoss > 0 ? grossWin / grossLoss : null;
   const calmar =
     stats && stats.max_dd_pct > 0 && stats.cagr_pct != null ? stats.cagr_pct / stats.max_dd_pct : null;
-  const pointers = analysis ? extractPointers(analysis) : [];
+  const pointerGroups = useMemo(() => {
+    const pointers = analysis ? extractPointers(analysis) : [];
+    const groups = new Map<string, Pointer[]>();
+    for (const p of pointers) groups.set(p.category, [...(groups.get(p.category) ?? []), p]);
+    return [...groups.entries()];
+  }, [analysis]);
 
   const tile = (label: string, value: string, sign?: number) => (
     <div className="tile" key={label}>
@@ -317,24 +322,29 @@ export default function BacktestView({
                 <>
                   <h3>AI analysis</h3>
                   <Markdown text={analysis} />
-                  {pointers.length > 0 && (
+                  {pointerGroups.length > 0 && (
                     <>
                       <h3>Improvement pointers</h3>
-                      {pointers.map((p, i) => (
-                        <div key={i} className="pointer-card">
-                          <span className="txt">{p}</span>
-                          <button
-                            className="primary"
-                            onClick={() =>
-                              onRefine({
-                                parentRunId: selected.id,
-                                strategyFile: selected.config.strategy_file,
-                                text: p,
-                              })
-                            }
-                          >
-                            Refine in chat →
-                          </button>
+                      {pointerGroups.map(([category, group]) => (
+                        <div key={category} className="pointer-group">
+                          <span className="pointer-category">{category}</span>
+                          {group.map((p, i) => (
+                            <div key={i} className="pointer-card">
+                              <span className="txt">{p.text}</span>
+                              <button
+                                className="primary"
+                                onClick={() =>
+                                  onRefine({
+                                    parentRunId: selected.id,
+                                    strategyFile: selected.config.strategy_file,
+                                    text: p.text,
+                                  })
+                                }
+                              >
+                                Refine in chat →
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </>

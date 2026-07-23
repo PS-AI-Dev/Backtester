@@ -77,7 +77,10 @@ class TestGenerateStrategy:
 def finished_run(ui_env):
     run_dir = ui_env.runs_dir / "20260101-000000-test"
     run_dir.mkdir()
-    (run_dir / "config.json").write_text(json.dumps({"strategy_file": "s.py"}), encoding="utf-8")
+    (run_dir / "config.json").write_text(
+        json.dumps({"strategy_file": "s.py", "symbol": "NIFTY", "start_month": "2026-01", "end_month": "2026-01"}),
+        encoding="utf-8",
+    )
     (run_dir / "results.json").write_text(json.dumps({"total_pnl": 1000.0}), encoding="utf-8")
     (run_dir / "monthly_summary.csv").write_text(
         "month,expiry,trades,rejections,month_pnl,end_equity\n"
@@ -85,8 +88,8 @@ def finished_run(ui_env):
         encoding="utf-8",
     )
     (run_dir / "trades.csv").write_text(
-        "month,legs,entry_cash_flow,exit_cash_flow,realized_pnl\n"
-        "2026-01,legs,500.0,500.0,1000.0\n",
+        "month,legs,opened_at,closed_at,entry_cash_flow,exit_cash_flow,realized_pnl\n"
+        "2026-01,legs,2026-01-05T09:20:00,2026-01-05T15:15:00,500.0,500.0,1000.0\n",
         encoding="utf-8",
     )
     return run_dir

@@ -46,17 +46,33 @@ export function Markdown({ text }: { text: string }): ReactElement {
   return <div className="analysis">{blocks}</div>;
 }
 
-/** Bullet lines under a "Next experiments" style heading — the actionable pointers. */
-export function extractPointers(markdown: string): string[] {
+export interface Pointer {
+  category: string;
+  text: string;
+}
+
+const POINTER_CATEGORIES = ["stop-loss", "strategy logic", "timeframe", "positional"];
+
+/** Bullet lines under the Recommendations subheadings (Stop-loss/target,
+ * Strategy logic, Timeframe, Positional vs intraday) — the actionable
+ * pointers, tagged with the subheading they came from. Falls back to a
+ * legacy "Next experiments" heading for older reports. */
+export function extractPointers(markdown: string): Pointer[] {
   const lines = markdown.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^#{1,4}\s+.*next experiment/i.test(l.trim()));
-  if (start < 0) return [];
-  const pointers: string[] = [];
-  for (const raw of lines.slice(start + 1)) {
+  const pointers: Pointer[] = [];
+  let category: string | null = null;
+  for (const raw of lines) {
     const line = raw.trim();
-    if (/^#{1,4}\s/.test(line)) break;
+    const heading = /^#{1,4}\s+(.*)$/.exec(line);
+    if (heading) {
+      const title = heading[1].trim();
+      const known = POINTER_CATEGORIES.find((c) => title.toLowerCase().includes(c));
+      category = known ? title : /next experiment/i.test(title) ? title : null;
+      continue;
+    }
+    if (!category) continue;
     const item = /^[-*]\s+(.*)$/.exec(line) ?? /^\d+\.\s+(.*)$/.exec(line);
-    if (item) pointers.push(item[1].replace(/\*\*/g, ""));
+    if (item) pointers.push({ category, text: item[1].replace(/\*\*/g, "") });
   }
   return pointers;
 }

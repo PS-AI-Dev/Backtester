@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from webui.ai.client import AIClient, AnthropicAIClient
 from webui.ai.run_analysis import ANALYSIS_FILE, analyze_run
 from webui.ai.strategy_gen import generate_strategy
+from webui.storequeries import StoreQueries
 
 router = APIRouter(tags=["ai"])
 
@@ -61,7 +62,8 @@ def create_analysis(request: Request, run_id: str) -> dict:
     run_dir = _run_dir(request, run_id)
     if not (run_dir / "results.json").exists():
         raise HTTPException(409, "run has no results yet — analyze it once it finishes")
-    return {"markdown": _complete(analyze_run, _client(request), run_dir)}
+    store = StoreQueries(request.app.state.settings.store)
+    return {"markdown": _complete(analyze_run, _client(request), run_dir, store)}
 
 
 @router.get("/runs/{run_id}/analysis")

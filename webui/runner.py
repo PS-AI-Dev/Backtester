@@ -141,6 +141,8 @@ class Runner:
                     {
                         "month": f"{year}-{month:02d}",
                         "legs": legs,
+                        "opened_at": trade.position.opened_at.isoformat(),
+                        "closed_at": trade.closed_at.isoformat(),
                         "entry_cash_flow": round(trade.position.entry_cash_flow, 2),
                         "exit_cash_flow": round(trade.exit_cash_flow, 2),
                         "realized_pnl": round(trade.realized_pnl, 2),
@@ -158,7 +160,10 @@ class Runner:
             )
             pd.DataFrame(summary_rows).to_csv(self.run_dir / "monthly_summary.csv", index=False)
             pd.concat(daily_parts).rename("equity").to_frame().to_csv(self.run_dir / "equity.csv")
-            trade_columns = ["month", "legs", "entry_cash_flow", "exit_cash_flow", "realized_pnl"]
+            trade_columns = [
+                "month", "legs", "opened_at", "closed_at",
+                "entry_cash_flow", "exit_cash_flow", "realized_pnl",
+            ]
             pd.DataFrame(trade_rows, columns=trade_columns).to_csv(
                 self.run_dir / "trades.csv", index=False
             )
