@@ -6,6 +6,7 @@ import {
   LineSeries,
   LineStyle,
   type CandlestickData,
+  type IChartApi,
   type ISeriesApi,
   type SeriesMarker,
   type Time,
@@ -14,19 +15,13 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api";
-import { bollinger, ema, macd, rsi, sma, type Point } from "../indicators";
-import type { Bar, Indicator, IndicatorKind, SymbolInfo, Tf, TradeOverlay } from "../types";
+import { defaultParams, getDefinition } from "../indicators/registry";
+import IndicatorBar from "./IndicatorBar";
+import type { Bar, Indicator, SymbolInfo, Tf, TradeOverlay } from "../types";
 
 const UP = "#0ca30c";
 const DOWN = "#d03b3b";
-const COLORS: Record<IndicatorKind, string> = {
-  SMA: "#3987e5",
-  EMA: "#c98500",
-  BB: "#d55181",
-  RSI: "#199e70",
-  MACD: "#9085e9",
-};
-const DEFAULT_PERIOD: Record<IndicatorKind, number> = { SMA: 20, EMA: 21, BB: 20, RSI: 14, MACD: 12 };
+const FIT_CANDLES = 100;
 const TFS: Tf[] = ["1m", "5m", "15m", "1h", "1D"];
 // How far back each timeframe looks from the end of coverage.
 const SPAN_DAYS: Record<Tf, number | null> = { "1m": 7, "5m": 31, "15m": 92, "1h": 365, "1D": null };
@@ -59,6 +54,7 @@ interface Props {
 
 export default function ChartPanel({ symbol, tf, indicators, info, symbols, overlay, onUpdate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
   const [bars, setBars] = useState<Bar[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,40 +113,53 @@ export default function ChartPanel({ symbol, tf, indicators, info, symbols, over
     candles.setData(data);
     setOhlc(data[data.length - 1] ?? null);
 
-    const toLine = (pts: Point[]) => pts.map((p) => ({ time: shift(p.time), value: p.value }));
     let nextPane = 1;
     for (const ind of indicators) {
-      const color = COLORS[ind.kind];
-      if (ind.kind === "SMA" || ind.kind === "EMA") {
-        const series = chart.addSeries(LineSeries, {
-          color,
-          lineWidth: 2,
-          priceLineVisible: false,
-          lastValueVisible: false,
-        });
-        series.setData(toLine(ind.kind === "SMA" ? sma(bars, ind.period) : ema(bars, ind.period)));
-      } else if (ind.kind === "BB") {
-        const bands = bollinger(bars, ind.period);
-        for (const [pts, style] of [
-          [bands.upper, LineStyle.Solid],
-          [bands.mid, LineStyle.Dashed],
-          [bands.lower, LineStyle.Solid],
-        ] as const) {
-          const series = chart.addSeries(LineSeries, {
-            color,
-            lineWidth: 1,
-            lineStyle: style,
-            priceLineVisible: false,
-            lastValueVisible: false,
-          });
-          series.setData(toLine(pts));
+      const def = getDefinition(ind.kind);
+      if (!def) continue;
+      const params = { ...defaultParams(def), ...ind.params };
+      let outputs: Record<string, (number | null)[]>;
+      try {
+        outputs = def.compute(bars, params);
+      } catch {
+        continue; // a broken custom indicator shouldn't take the whole chart down
+      }
+      const pane = def.pane === "overlay" ? 0 : nextPane++;
+      let anchor: ISeriesApi<"Line"> | undefined;
+      for (const spec of def.outputs) {
+        const style = ind.overrides?.[spec.name];
+        const color = style?.color ?? spec.color;
+        const values = outputs[spec.name] ?? [];
+        if (spec.type === "histogram") {
+          const series = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
+          series.setData(
+            bars
+              .map((b, i) => ({ time: shift(b.time), value: values[i], color: (values[i] ?? 0) >= 0 ? "rgba(12,163,12,0.6)" : "rgba(208,59,59,0.6)" }))
+              .filter((p): p is { time: UTCTimestamp; value: number; color: string } => p.value != null),
+          );
+        } else {
+          const series = chart.addSeries(
+            LineSeries,
+            {
+              color,
+              lineWidth: (style?.lineWidth ?? spec.lineWidth ?? 2) as 1 | 2 | 3 | 4,
+              lineStyle: spec.dashed ? LineStyle.Dashed : LineStyle.Solid,
+              priceLineVisible: false,
+              lastValueVisible: pane === 0,
+            },
+            pane,
+          );
+          series.setData(
+            bars
+              .map((b, i) => ({ time: shift(b.time), value: values[i] }))
+              .filter((p): p is { time: UTCTimestamp; value: number } => p.value != null),
+          );
+          anchor = series;
         }
-      } else if (ind.kind === "RSI") {
-        const pane = nextPane++;
-        const series = chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false }, pane);
-        series.setData(toLine(rsi(bars, ind.period)));
-        for (const level of [30, 70]) {
-          series.createPriceLine({
+      }
+      if (def.referenceLines && anchor) {
+        for (const level of def.referenceLines) {
+          anchor.createPriceLine({
             price: level,
             color: "#383835",
             lineWidth: 1,
@@ -159,21 +168,6 @@ export default function ChartPanel({ symbol, tf, indicators, info, symbols, over
             title: "",
           });
         }
-      } else if (ind.kind === "MACD") {
-        const pane = nextPane++;
-        const result = macd(bars);
-        const hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
-        hist.setData(
-          result.hist.map((p) => ({
-            time: shift(p.time),
-            value: p.value,
-            color: p.value >= 0 ? "rgba(12,163,12,0.6)" : "rgba(208,59,59,0.6)",
-          })),
-        );
-        const line = chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false }, pane);
-        line.setData(toLine(result.macd));
-        const signal = chart.addSeries(LineSeries, { color: "#c98500", lineWidth: 1, priceLineVisible: false }, pane);
-        signal.setData(toLine(result.signal));
       }
     }
     chart.panes().forEach((pane, i) => {
@@ -201,20 +195,23 @@ export default function ChartPanel({ symbol, tf, indicators, info, symbols, over
     }
 
     chart.timeScale().fitContent();
-    return () => chart.remove();
+    chartRef.current = chart;
+    return () => {
+      chartRef.current = null;
+      chart.remove();
+    };
   }, [bars, indicators, symbol, tf, overlay]);
-
-  const addIndicator = (kind: IndicatorKind) => {
-    const ind: Indicator = { id: `${kind}-${Date.now()}`, kind, period: DEFAULT_PERIOD[kind] };
-    onUpdate({ indicators: [...indicators, ind] });
-  };
-  const removeIndicator = (id: string) =>
-    onUpdate({ indicators: indicators.filter((i) => i.id !== id) });
 
   const submitSymbol = () => {
     const next = query.trim().toUpperCase();
     if (next) onUpdate({ symbol: next });
     setQuery("");
+  };
+
+  const fitLastCandles = (n: number) => {
+    if (!bars.length) return;
+    const to = bars.length - 1;
+    chartRef.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, to - n + 1), to });
   };
 
   const fmt = (v: number) => v.toFixed(2);
@@ -243,21 +240,7 @@ export default function ChartPanel({ symbol, tf, indicators, info, symbols, over
           </button>
         ))}
         <span className="sep" />
-        <select value="" onChange={(e) => e.target.value && addIndicator(e.target.value as IndicatorKind)}>
-          <option value="">+ Indicator</option>
-          <option value="SMA">SMA</option>
-          <option value="EMA">EMA</option>
-          <option value="BB">Bollinger Bands</option>
-          <option value="RSI">RSI</option>
-          <option value="MACD">MACD</option>
-        </select>
-        {indicators.map((ind) => (
-          <span key={ind.id} className="chip">
-            <span className="dot" style={{ background: COLORS[ind.kind] }} />
-            {ind.kind === "MACD" ? "MACD 12/26/9" : `${ind.kind} ${ind.period}`}
-            <button onClick={() => removeIndicator(ind.id)}>×</button>
-          </span>
-        ))}
+        <IndicatorBar indicators={indicators} bars={bars} onChange={(next) => onUpdate({ indicators: next })} />
       </div>
       <div className="chart-host">
         {ohlc && (
@@ -271,6 +254,11 @@ export default function ChartPanel({ symbol, tf, indicators, info, symbols, over
         {info && loading && <div className="chart-note">Loading {symbol}…</div>}
         {info && error && <div className="chart-note">Failed to load bars: {error}</div>}
         {info && !loading && !error && !bars.length && <div className="chart-note">No data for this range.</div>}
+        {bars.length > 0 && (
+          <button className="fit-candles-btn" title={`Fit last ${FIT_CANDLES} candles`} onClick={() => fitLastCandles(FIT_CANDLES)}>
+            {FIT_CANDLES}
+          </button>
+        )}
       </div>
     </div>
   );

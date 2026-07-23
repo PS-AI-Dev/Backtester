@@ -1,12 +1,8 @@
+import type { CustomIndicatorDef, IndicatorInstance as Indicator, OutputStyle } from "./indicators/types";
+
+export type { CustomIndicatorDef, Indicator, OutputStyle };
+
 export type Tf = "1m" | "5m" | "15m" | "1h" | "1D";
-
-export type IndicatorKind = "SMA" | "EMA" | "BB" | "RSI" | "MACD";
-
-export interface Indicator {
-  id: string;
-  kind: IndicatorKind;
-  period: number; // ignored by MACD (fixed 12/26/9)
-}
 
 export interface ChartTabState {
   id: string;

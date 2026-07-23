@@ -1,7 +1,17 @@
-import type { Tab, TabSnapshot } from "./types";
+import type { Indicator, Tab, TabSnapshot } from "./types";
 
 const STORAGE_KEY = "hi.tabs.v1";
 const DEFAULT_SYMBOL = "NIFTY";
+
+/** Pre-params-schema indicators were persisted as `{kind, period}`. Normalize those
+ * into the current `{kind, params}` shape so old localStorage sessions still load. */
+function migrateIndicator(raw: Indicator | (Omit<Indicator, "params"> & { period?: number })): Indicator {
+  if ("params" in raw && raw.params) return raw as Indicator;
+  const period = (raw as { period?: number }).period ?? 20;
+  const params: Record<string, number> =
+    raw.kind === "MACD" ? { fast: 12, slow: 26, signal: 9 } : raw.kind === "BB" ? { length: period, mult: 2 } : { length: period };
+  return { id: raw.id, kind: raw.kind, params };
+}
 
 export function newTab(symbol: string = DEFAULT_SYMBOL): Tab {
   return {
@@ -29,7 +39,7 @@ function tabFromSnapshot(s: TabSnapshot): Tab {
     id: s.id,
     symbol: s.symbol,
     tf: s.tf,
-    indicators: s.indicators ?? [],
+    indicators: (s.indicators ?? []).map(migrateIndicator),
     mode: s.mode ?? "editor",
     filename: s.filename ?? null,
     source: "",
