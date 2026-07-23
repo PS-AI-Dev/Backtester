@@ -1,0 +1,216 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { RunEntry, StrategyMeta, api, fmtINR } from "../api";
+
+export default function RunsPage() {
+  const [strategies, setStrategies] = useState<StrategyMeta[]>([]);
+  const [runs, setRuns] = useState<RunEntry[]>([]);
+  const [launchError, setLaunchError] = useState("");
+
+  const reload = () => api.get<RunEntry[]>("/api/runs").then(setRuns);
+  useEffect(() => {
+    api.get<StrategyMeta[]>("/api/strategies").then((s) => setStrategies(s.filter((x) => !x.error)));
+    reload();
+  }, []);
+
+  const anyRunning = runs.some((r) => ["running", "starting"].includes(r.progress.status));
+  useEffect(() => {
+    if (!anyRunning) return;
+    const timer = setInterval(reload, 2000);
+    return () => clearInterval(timer);
+  }, [anyRunning]);
+
+  const launch = async (body: Record<string, unknown>) => {
+    setLaunchError("");
+    try {
+      await api.post("/api/runs", body);
+      reload();
+    } catch (e) {
+      setLaunchError(String(e));
+    }
+  };
+
+  return (
+    <>
+      <LaunchForm strategies={strategies} onLaunch={launch} error={launchError} />
+      <div className="card">
+        <h2>Run history</h2>
+        <div className="tablescroll" style={{ marginTop: 8 }}>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Run</th><th>Strategy</th><th>Period</th><th>Status</th>
+                <th>Progress</th><th className="r">Equity</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((r) => <RunRow key={r.id} run={r} onChanged={reload} />)}
+              {runs.length === 0 && (
+                <tr><td colSpan={7} className="muted">No runs yet — launch one above.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function LaunchForm({
+  strategies, onLaunch, error,
+}: {
+  strategies: StrategyMeta[];
+  onLaunch: (body: Record<string, unknown>) => void;
+  error: string;
+}) {
+  const [file, setFile] = useState("");
+  const strategy = useMemo(
+    () => strategies.find((s) => s.filename === file) ?? strategies[0],
+    [strategies, file],
+  );
+  const [params, setParams] = useState<Record<string, string>>({});
+  const [symbol, setSymbol] = useState("NIFTY");
+  const [startMonth, setStartMonth] = useState("2024-01");
+  const [endMonth, setEndMonth] = useState("2024-12");
+  const [cash, setCash] = useState("500000");
+  const [costRate, setCostRate] = useState("0.001");
+  const [marginRate, setMarginRate] = useState("0.12");
+
+  useEffect(() => {
+    if (strategy) {
+      setFile(strategy.filename);
+      setParams(Object.fromEntries(
+        (strategy.params ?? []).map((p) => [p.name, String(p.default)]),
+      ));
+    }
+  }, [strategy]);
+
+  if (!strategy) {
+    return <div className="card"><h2>Launch a run</h2>
+      <p className="muted">No valid strategies — create one on the Strategies page first.</p></div>;
+  }
+
+  const submit = () => {
+    const typed: Record<string, unknown> = {};
+    for (const p of strategy.params ?? []) {
+      const raw = params[p.name] ?? String(p.default);
+      typed[p.name] = p.type === "int" ? parseInt(raw, 10) : p.type === "float" ? parseFloat(raw) : raw;
+    }
+    onLaunch({
+      strategy_file: strategy.filename,
+      strategy_params: typed,
+      symbol,
+      start_month: startMonth,
+      end_month: endMonth,
+      initial_cash: parseFloat(cash),
+      cost_rate: parseFloat(costRate),
+      naked_margin_rate: parseFloat(marginRate),
+    });
+  };
+
+  return (
+    <div className="card">
+      <h2>Launch a run</h2>
+      <p className="muted">{strategy.description}</p>
+      <div className="row" style={{ marginTop: 10 }}>
+        <div className="field">
+          <label>Strategy</label>
+          <select value={strategy.filename} onChange={(e) => setFile(e.target.value)}>
+            {strategies.map((s) => <option key={s.filename} value={s.filename}>{s.name}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label>Symbol</label>
+          <select value={symbol} onChange={(e) => setSymbol(e.target.value)}>
+            <option>NIFTY</option><option>BANKNIFTY</option>
+          </select>
+        </div>
+        <div className="field">
+          <label>From (YYYY-MM)</label>
+          <input className="num" size={8} value={startMonth} onChange={(e) => setStartMonth(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>To (YYYY-MM)</label>
+          <input className="num" size={8} value={endMonth} onChange={(e) => setEndMonth(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>Initial cash</label>
+          <input className="num" size={9} value={cash} onChange={(e) => setCash(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>Cost rate</label>
+          <input className="num" size={6} value={costRate} onChange={(e) => setCostRate(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>Naked margin</label>
+          <input className="num" size={5} value={marginRate} onChange={(e) => setMarginRate(e.target.value)} />
+        </div>
+        {(strategy.params ?? []).map((p) => (
+          <div className="field" key={p.name}>
+            <label>{p.label}</label>
+            <input
+              className="num" size={6}
+              value={params[p.name] ?? ""}
+              onChange={(e) => setParams({ ...params, [p.name]: e.target.value })}
+            />
+          </div>
+        ))}
+        <button className="primary" onClick={submit}>Run backtest</button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+function RunRow({ run, onChanged }: { run: RunEntry; onChanged: () => void }) {
+  const { progress } = run;
+  const pct = progress.months_total
+    ? Math.round(((progress.months_done ?? 0) / progress.months_total) * 100)
+    : 0;
+  const active = ["running", "starting"].includes(progress.status);
+  return (
+    <tr>
+      <td className="num">
+        {run.results || progress.status === "done"
+          ? <Link to={`/runs/${run.id}`}>{run.id}</Link>
+          : run.id}
+      </td>
+      <td>{run.config.strategy_file}</td>
+      <td className="num">{run.config.start_month} → {run.config.end_month} · {run.config.symbol}</td>
+      <td>
+        <span className={`status ${progress.status}`}>{progress.status}</span>
+        {progress.error && <div className="error">{progress.error}</div>}
+      </td>
+      <td>
+        {active ? (
+          <div className="row" style={{ alignItems: "center" }}>
+            <div className="progressbar"><div style={{ width: `${pct}%` }} /></div>
+            <span className="muted num">{progress.month ?? ""}</span>
+          </div>
+        ) : (
+          <span className="muted num">{progress.months_done ?? 0}/{progress.months_total ?? "?"} months</span>
+        )}
+      </td>
+      <td className="r num">{progress.equity != null ? fmtINR(progress.equity) : "—"}</td>
+      <td>
+        <div className="row">
+          {active && (
+            <button onClick={() => api.post(`/api/runs/${run.id}/cancel`).then(onChanged)}>
+              Cancel
+            </button>
+          )}
+          {!active && (
+            <button
+              className="danger"
+              onClick={() => confirm(`Delete run ${run.id}?`)
+                && api.del(`/api/runs/${run.id}`).then(onChanged)}
+            >
+              Delete
+            </button>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}

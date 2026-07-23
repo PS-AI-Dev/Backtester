@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI 2</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #333;
+    }
+
+    /* Top-level: top panel over bottom area, split by a horizontal divider */
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .panel {
+      background: #ffffff;
+      border: 1px solid #ddd;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      background: #fafafa;
+      border-bottom: 1px solid #eee;
+      flex: none;
+    }
+
+    .panel-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    /* Top panel */
+    #top {
+      height: 40%;
+      min-height: 60px;
+    }
+
+    /* Bottom area holds two side-by-side panels */
+    #bottom {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      min-height: 60px;
+    }
+
+    #bottom-left {
+      width: 50%;
+      min-width: 80px;
+    }
+
+    #bottom-right {
+      flex: 1;
+      min-width: 80px;
+    }
+
+    /* Dividers */
+    .divider {
+      background: #e0e0e0;
+      flex: none;
+    }
+    .divider:hover { background: #c8c8c8; }
+
+    .divider-h {
+      height: 6px;
+      cursor: row-resize;
+      width: 100%;
+    }
+
+    .divider-v {
+      width: 6px;
+      cursor: col-resize;
+    }
+
+    /* Chart */
+    #chart {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #chart-body { position: relative; }
+
+    .panel-header.with-chart-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tf-group { display: flex; gap: 2px; }
+    .tf-btn {
+      font-size: 11px;
+      padding: 2px 7px;
+      border: 1px solid #ccc;
+      background: #fff;
+      cursor: pointer;
+      color: #555;
+    }
+    .tf-btn:hover { background: #f0f0f0; }
+    .tf-btn.active { background: #2962ff; color: #fff; border-color: #2962ff; }
+
+    .ind-controls { display: flex; align-items: center; gap: 4px; }
+    .chart-select, .chart-num {
+      font-size: 12px;
+      padding: 2px 4px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #fff;
+    }
+    .chart-num { width: 52px; }
+
+    .sym-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1a3ea8;
+      background: #eef3ff;
+      border: 1px solid #d6e0ff;
+      border-radius: 3px;
+      padding: 1px 7px;
+    }
+    .sym-group { display: flex; gap: 2px; }
+    .sym-input {
+      font-size: 12px;
+      padding: 2px 6px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      width: 120px;
+    }
+
+    .ind-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ind-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      padding: 1px 6px;
+      background: #f2f2f2;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      color: #444;
+    }
+    .ind-chip .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .ind-chip .rm { cursor: pointer; color: #999; font-weight: bold; }
+    .ind-chip .rm:hover { color: #333; }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-family: Consolas, "Courier New", monospace;
+      color: #333;
+      pointer-events: none;
+      display: none;
+      white-space: pre;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    }
+
+    /* Backtester */
+    .bt-wrap {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .bt-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .bt-field { display: flex; flex-direction: column; gap: 2px; }
+    .bt-field label { font-size: 11px; color: #888; }
+    .bt-field input {
+      padding: 5px 6px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .bt-field input:disabled { background: #f7f7f7; color: #aaa; }
+    .bt-btn {
+      align-self: flex-start;
+      padding: 6px 16px;
+      border: 1px solid #2e7d32;
+      background: #2e7d32;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .bt-btn:hover { background: #276b2b; }
+    .bt-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .bt-results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 8px;
+    }
+    .bt-stat {
+      background: #f7f7f7;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 7px 9px;
+    }
+    .bt-stat .k {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #999;
+    }
+    .bt-stat .k { display: flex; align-items: center; gap: 3px; }
+    .bt-stat .v { font-size: 16px; font-weight: 600; color: #333; margin-top: 2px; }
+    .bt-stat .v.pos { color: #2e7d32; }
+    .bt-stat .v.neg { color: #c62828; }
+    .bt-info {
+      cursor: help;
+      color: #bbb;
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 400;
+    }
+    .bt-info:hover { color: #2962ff; }
+    .bt-empty { color: #bbb; font-size: 12px; font-style: italic; }
+
+    .bt-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #999;
+      margin: 6px 0 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bt-ai-badge {
+      background: #ede7f6;
+      color: #5e35b1;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 8px;
+      letter-spacing: 0.3px;
+    }
+    .bt-analysis {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #444;
+      background: #faf9fd;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+    .bt-suggestions { margin: 0; padding-left: 18px; }
+    .bt-suggestions li {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #444;
+      margin-bottom: 4px;
+    }
+
+    .bt-good, .bt-bad { list-style: none; margin: 0; padding: 0; }
+    .bt-good li, .bt-bad li {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #444;
+      margin-bottom: 3px;
+      padding-left: 20px;
+      position: relative;
+    }
+    .bt-good li::before {
+      content: '\2713';               /* check */
+      position: absolute; left: 2px;
+      color: #2e7d32; font-weight: 700;
+    }
+    .bt-bad li::before {
+      content: '\26A0';               /* warning */
+      position: absolute; left: 1px;
+      color: #e08600; font-size: 11px;
+    }
+    .bt-none { color: #bbb; font-size: 12px; font-style: italic; padding-left: 2px; }
+
+    /* Chatbot */
+    .chat-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    /* Logic section (short pointer summary of the strategy) */
+    .logic-section {
+      flex: none;
+      max-height: 35%;
+      overflow-y: auto;
+      padding: 8px 10px;
+      background: #fbfbf6;
+      border-bottom: 1px solid #eee;
+    }
+    .logic-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #999;
+      margin-bottom: 4px;
+    }
+    .logic-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .logic-list li {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #444;
+      margin-bottom: 2px;
+    }
+    .logic-empty {
+      font-size: 12px;
+      color: #bbb;
+      font-style: italic;
+    }
+
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 7px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #d9e8ff;
+      color: #123;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #f0f0f0;
+      color: #333;
+    }
+    .chat-input-row {
+      display: flex;
+      border-top: 1px solid #eee;
+      flex: none;
+    }
+    .chat-input {
+      flex: 1;
+      border: none;
+      padding: 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .chat-send {
+      border: none;
+      background: #4a90d9;
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .chat-send:hover { background: #3d7cbf; }
+    .chat-send:disabled, .chat-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* File controls in the Backtester header */
+    .panel-header.with-files {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-header .title { flex: none; }
+    .file-select {
+      font-size: 12px;
+      padding: 2px 4px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #fff;
+      max-width: 160px;
+    }
+    .mini-btn {
+      font-size: 12px;
+      padding: 2px 8px;
+      border: 1px solid #bbb;
+      background: #f0f0f0;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #e6e6e6; }
+
+    /* Empty / waiting state for chat */
+    .chat-empty {
+      margin: auto;
+      color: #aaa;
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Panel 1: Chart -->
+    <div class="panel" id="top">
+      <div class="panel-header with-chart-tools">
+        <span class="title">Chart</span>
+        <span class="sym-badge" id="sym-current">AAPL</span>
+        <div class="sym-group">
+          <input id="sym-input" class="sym-input" type="text" list="sym-list" placeholder="Search ticker…" />
+          <button id="sym-search" class="mini-btn" title="Open ticker">🔍</button>
+        </div>
+        <datalist id="sym-list">
+          <option value="AAPL"></option>
+          <option value="MSFT"></option>
+          <option value="TSLA"></option>
+          <option value="NVDA"></option>
+          <option value="AMZN"></option>
+          <option value="SPY"></option>
+          <option value="BTCUSD"></option>
+          <option value="ETHUSD"></option>
+          <option value="EURUSD"></option>
+        </datalist>
+        <div class="tf-group" id="tf-group"></div>
+        <div class="ind-controls">
+          <select id="ind-type" class="chart-select">
+            <option value="SMA">SMA</option>
+            <option value="EMA">EMA</option>
+          </select>
+          <input id="ind-period" class="chart-num" type="number" min="1" value="20" />
+          <button id="ind-add" class="mini-btn">+ Indicator</button>
+        </div>
+        <div class="ind-chips" id="ind-chips"></div>
+      </div>
+      <div class="panel-body" id="chart-body">
+        <canvas id="chart"></canvas>
+        <div class="chart-tooltip" id="chart-tooltip"></div>
+      </div>
+    </div>
+
+    <div class="divider divider-h" id="divider-h"></div>
+
+    <div id="bottom">
+      <!-- Panel 2: Backtester -->
+      <div class="panel" id="bottom-left">
+        <div class="panel-header with-files">
+          <span class="title">Backtester</span>
+          <select class="file-select" id="file-select"></select>
+          <button class="mini-btn" id="file-new">+ New</button>
+          <button class="mini-btn" id="file-close">Close</button>
+        </div>
+        <div class="panel-body">
+          <div class="bt-wrap">
+            <div class="bt-form">
+              <div class="bt-field">
+                <label for="bt-capital">Initial Capital</label>
+                <input id="bt-capital" type="number" value="10000" min="0" />
+              </div>
+              <div class="bt-field">
+                <label for="bt-possize">Position Size %</label>
+                <input id="bt-possize" type="number" value="100" min="0" max="100" />
+              </div>
+              <div class="bt-field">
+                <label for="bt-comm">Commission %</label>
+                <input id="bt-comm" type="number" value="0.1" min="0" step="0.01" />
+              </div>
+              <div class="bt-field">
+                <label for="bt-slip">Slippage %</label>
+                <input id="bt-slip" type="number" value="0.05" min="0" step="0.01" />
+              </div>
+            </div>
+            <button class="bt-btn" id="bt-run">Run Backtest</button>
+            <div class="bt-results" id="bt-results"></div>
+
+            <div id="bt-analysis-block" style="display:none;">
+              <div class="bt-section-title">AI Analysis <span class="bt-ai-badge">AI</span></div>
+              <div class="bt-analysis" id="bt-analysis"></div>
+            </div>
+
+            <div id="bt-assessment-block" style="display:none;">
+              <div class="bt-section-title">What's Working <span class="bt-ai-badge">AI</span></div>
+              <ul class="bt-good" id="bt-good"></ul>
+              <div class="bt-section-title">Needs Work <span class="bt-ai-badge">AI</span></div>
+              <ul class="bt-bad" id="bt-bad"></ul>
+            </div>
+
+            <div id="bt-suggestions-block" style="display:none;">
+              <div class="bt-section-title">Suggestions to Improve <span class="bt-ai-badge">AI</span></div>
+              <ul class="bt-suggestions" id="bt-suggestions"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider divider-v" id="divider-v"></div>
+
+      <!-- Panel 3: Chatbot -->
+      <div class="panel" id="bottom-right">
+        <div class="panel-header" id="chat-header">Chat</div>
+        <div class="panel-body">
+          <div class="chat-wrap">
+            <div class="logic-section" id="logic-section">
+              <div class="logic-title">Logic</div>
+              <ul class="logic-list" id="logic-list"></ul>
+            </div>
+            <div class="chat-log" id="chat-log"></div>
+            <div class="chat-input-row">
+              <input class="chat-input" id="chat-input" type="text" placeholder="Type a message..." />
+              <button class="chat-send" id="chat-send">Send</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------- Resizable dividers ---------- */
+    // Horizontal divider: resize top panel height
+    (function () {
+      const divider = document.getElementById('divider-h');
+      const top = document.getElementById('top');
+      const container = document.querySelector('.container');
+      let dragging = false;
+
+      divider.addEventListener('mousedown', () => {
+        dragging = true;
+        document.body.style.userSelect = 'none';
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = container.getBoundingClientRect();
+        let newHeight = e.clientY - rect.top;
+        newHeight = Math.max(60, Math.min(newHeight, rect.height - 60));
+        top.style.height = newHeight + 'px';
+        drawChart();
+      });
+
+      document.addEventListener('mouseup', () => {
+        dragging = false;
+        document.body.style.userSelect = '';
+      });
+    })();
+
+    // Vertical divider: resize bottom-left panel width
+    (function () {
+      const divider = document.getElementById('divider-v');
+      const left = document.getElementById('bottom-left');
+      const bottom = document.getElementById('bottom');
+      let dragging = false;
+
+      divider.addEventListener('mousedown', () => {
+        dragging = true;
+        document.body.style.userSelect = 'none';
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = bottom.getBoundingClientRect();
+        let newWidth = e.clientX - rect.left;
+        newWidth = Math.max(80, Math.min(newWidth, rect.width - 80));
+        left.style.width = newWidth + 'px';
+      });
+
+      document.addEventListener('mouseup', () => {
+        dragging = false;
+        document.body.style.userSelect = '';
+      });
+    })();
+
+    /* ---------- Candlestick chart ---------- */
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    const chartTooltip = document.getElementById('chart-tooltip');
+    const tfGroup = document.getElementById('tf-group');
+    const indChips = document.getElementById('ind-chips');
+    const indAddBtn = document.getElementById('ind-add');
+    const indTypeSel = document.getElementById('ind-type');
+    const indPeriodInp = document.getElementById('ind-period');
+
+    const indPalette = ['#2962ff', '#ff6d00', '#8e24aa', '#00897b', '#c62828', '#5d4037'];
+
+    // Timeframes just vary candle count + volatility (dummy synthetic data).
+    const timeframes = {
+      '1m':  { n: 120, vol: 1.0 },
+      '5m':  { n: 100, vol: 1.8 },
+      '15m': { n: 90,  vol: 2.6 },
+      '1H':  { n: 80,  vol: 3.5 },
+      '4H':  { n: 70,  vol: 5.0 },
+      '1D':  { n: 60,  vol: 7.0 }
+    };
+    let activeTf = '1m';
+    let candles = [];
+    let indicators = [];               // { type, period, color }
+    const mouse = { x: 0, y: 0, active: false };
+
+    function genCandles(cfg) {
+      const out = [];
+      let price = 100;
+      for (let i = 0; i < cfg.n; i++) {
+        const open = price;
+        const close = Math.max(1, open + (Math.random() - 0.5) * cfg.vol * 2);
+        const high = Math.max(open, close) + Math.random() * cfg.vol;
+        const low = Math.min(open, close) - Math.random() * cfg.vol;
+        out.push({ open, high, low, close });
+        price = close;
+      }
+      return out;
+    }
+
+    function sma(vals, p) {
+      const out = new Array(vals.length).fill(null);
+      let sum = 0;
+      for (let i = 0; i < vals.length; i++) {
+        sum += vals[i];
+        if (i >= p) sum -= vals[i - p];
+        if (i >= p - 1) out[i] = sum / p;
+      }
+      return out;
+    }
+
+    function ema(vals, p) {
+      const out = new Array(vals.length).fill(null);
+      const k = 2 / (p + 1);
+      let prev = null;
+      for (let i = 0; i < vals.length; i++) {
+        if (i === p - 1) {
+          let s = 0; for (let j = 0; j < p; j++) s += vals[j];
+          prev = s / p; out[i] = prev;
+        } else if (i >= p) {
+          prev = vals[i] * k + prev * (1 - k); out[i] = prev;
+        }
+      }
+      return out;
+    }
+
+    function indicatorValues(ind) {
+      const closes = candles.map(c => c.close);
+      return ind.type === 'EMA' ? ema(closes, ind.period) : sma(closes, ind.period);
+    }
+
+    function setTimeframe(tf) {
+      activeTf = tf;
+      candles = genCandles(timeframes[tf]);
+      renderTfButtons();
+      drawChart();
+    }
+
+    function renderTfButtons() {
+      tfGroup.innerHTML = '';
+      Object.keys(timeframes).forEach(tf => {
+        const b = document.createElement('button');
+        b.className = 'tf-btn' + (tf === activeTf ? ' active' : '');
+        b.textContent = tf;
+        b.addEventListener('click', () => setTimeframe(tf));
+        tfGroup.appendChild(b);
+      });
+    }
+
+    function renderChips() {
+      indChips.innerHTML = '';
+      indicators.forEach((ind, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'ind-chip';
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = ind.color;
+        const label = document.createElement('span');
+        label.textContent = ind.type + ' ' + ind.period;
+        const rm = document.createElement('span');
+        rm.className = 'rm';
+        rm.textContent = '×';
+        rm.title = 'Remove';
+        rm.addEventListener('click', () => {
+          indicators.splice(idx, 1);
+          renderChips();
+          drawChart();
+        });
+        chip.appendChild(sw); chip.appendChild(label); chip.appendChild(rm);
+        indChips.appendChild(chip);
+      });
+    }
+
+    indAddBtn.addEventListener('click', () => {
+      const type = indTypeSel.value;
+      const period = Math.max(1, parseInt(indPeriodInp.value, 10) || 20);
+      indicators.push({ type, period, color: indPalette[indicators.length % indPalette.length] });
+      renderChips();
+      drawChart();
+    });
+
+    /* ----- Ticker search (UI only: loads dummy data for the chosen symbol) ----- */
+    let symbol = 'AAPL';
+    const symInput = document.getElementById('sym-input');
+    const symBtn = document.getElementById('sym-search');
+    const symCurrent = document.getElementById('sym-current');
+
+    function loadSymbol(raw) {
+      const sym = (raw || '').trim().toUpperCase();
+      if (!sym) return;
+      symbol = sym;
+      symCurrent.textContent = symbol;
+      candles = genCandles(timeframes[activeTf]);   // fresh dummy series for this instrument
+      drawChart();
+      symInput.value = '';
+    }
+
+    symBtn.addEventListener('click', () => loadSymbol(symInput.value));
+    symInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadSymbol(symInput.value); });
+
+    function drawChart() {
+      const parent = canvas.parentElement;
+      const w = parent.clientWidth, h = parent.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (candles.length === 0) return;
+
+      const padL = 8, padR = 52, padT = 10, padB = 20;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      if (plotW <= 0 || plotH <= 0) return;
+
+      // Price range (candles + indicator values)
+      let maxP = -Infinity, minP = Infinity;
+      candles.forEach(c => { maxP = Math.max(maxP, c.high); minP = Math.min(minP, c.low); });
+      const indData = indicators.map(indicatorValues);
+      indData.forEach(vals => vals.forEach(v => {
+        if (v != null) { maxP = Math.max(maxP, v); minP = Math.min(minP, v); }
+      }));
+      const range = (maxP - minP) || 1;
+      maxP += range * 0.05; minP -= range * 0.05;
+
+      const slot = plotW / candles.length;
+      const xAt = i => padL + slot * (i + 0.5);
+      const yAt = p => padT + plotH * (maxP - p) / (maxP - minP);
+
+      // Grid + price labels
+      ctx.strokeStyle = '#f0f0f0';
+      ctx.fillStyle = '#999';
+      ctx.font = '10px sans-serif';
+      ctx.textBaseline = 'middle';
+      const rows = 5;
+      for (let r = 0; r <= rows; r++) {
+        const y = padT + plotH * r / rows;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        const price = maxP - (maxP - minP) * r / rows;
+        ctx.fillText(price.toFixed(2), padL + plotW + 4, y);
+      }
+
+      // Candles
+      const bw = Math.max(1, slot * 0.6);
+      candles.forEach((c, i) => {
+        const x = xAt(i);
+        const up = c.close >= c.open;
+        const col = up ? '#26a69a' : '#ef5350';
+        ctx.strokeStyle = col; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(x, yAt(c.high)); ctx.lineTo(x, yAt(c.low)); ctx.stroke();
+        const yO = yAt(c.open), yC = yAt(c.close);
+        ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(1, Math.abs(yC - yO)));
+      });
+
+      // Indicator lines
+      indData.forEach((vals, k) => {
+        ctx.strokeStyle = indicators[k].color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        let started = false;
+        vals.forEach((v, i) => {
+          if (v == null) return;
+          const x = xAt(i), y = yAt(v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+      ctx.lineWidth = 1;
+
+      // Crosshair + OHLC tooltip
+      if (mouse.active && mouse.x >= padL && mouse.x <= padL + plotW) {
+        const idx = Math.min(candles.length - 1, Math.max(0, Math.floor((mouse.x - padL) / slot)));
+        const cx = xAt(idx);
+        ctx.strokeStyle = '#bbb';
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, mouse.y); ctx.lineTo(padL + plotW, mouse.y); ctx.stroke();
+        ctx.setLineDash([]);
+        const c = candles[idx];
+        chartTooltip.style.display = 'block';
+        chartTooltip.textContent =
+          'O ' + c.open.toFixed(2) + '   H ' + c.high.toFixed(2) + '\n' +
+          'L ' + c.low.toFixed(2) + '   C ' + c.close.toFixed(2);
+      } else {
+        chartTooltip.style.display = 'none';
+      }
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+      mouse.active = true;
+      drawChart();
+    });
+    canvas.addEventListener('mouseleave', () => { mouse.active = false; drawChart(); });
+
+    window.addEventListener('resize', drawChart);
+
+    // Init chart
+    renderChips();
+    setTimeframe(activeTf);
+
+    /* ---------- File model: each file owns its chat + logic ---------- */
+    // A "file" = { chat: [...], logic: [...] }. The active file is what the
+    // backtester runs against, and it owns the chat. No file -> idle/empty.
+    const files = {
+      'strategy.py': {
+        chat: [],
+        logic: [
+          'Compute SMA(20) and EMA(50) of close',
+          'Buy when SMA20 crosses above EMA50',
+          'Sell when SMA20 crosses below EMA50',
+          'Exit on opposite crossover'
+        ]
+      }
+    };
+    let activeFile = 'strategy.py';
+
+    // DOM refs
+    const fileSelect = document.getElementById('file-select');
+    const fileNewBtn = document.getElementById('file-new');
+    const fileCloseBtn = document.getElementById('file-close');
+
+    const btInputs = [
+      document.getElementById('bt-capital'),
+      document.getElementById('bt-possize'),
+      document.getElementById('bt-comm'),
+      document.getElementById('bt-slip')
+    ];
+    const btRunBtn = document.getElementById('bt-run');
+    const btResults = document.getElementById('bt-results');
+    const analysisBlock = document.getElementById('bt-analysis-block');
+    const analysisEl = document.getElementById('bt-analysis');
+    const assessmentBlock = document.getElementById('bt-assessment-block');
+    const goodList = document.getElementById('bt-good');
+    const badList = document.getElementById('bt-bad');
+    const suggBlock = document.getElementById('bt-suggestions-block');
+    const suggList = document.getElementById('bt-suggestions');
+
+    const chatHeader = document.getElementById('chat-header');
+    const logicList = document.getElementById('logic-list');
+    const chatLog = document.getElementById('chat-log');
+    const chatInput = document.getElementById('chat-input');
+    const chatSend = document.getElementById('chat-send');
+
+    /* ----- File selector ----- */
+    function renderFileSelect() {
+      fileSelect.innerHTML = '';
+      Object.keys(files).forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === activeFile) opt.selected = true;
+        fileSelect.appendChild(opt);
+      });
+      if (activeFile === null) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '(no file)';
+        opt.selected = true;
+        fileSelect.appendChild(opt);
+      }
+    }
+
+    /* ----- Backtester <-> active file ----- */
+    function loadBacktester() {
+      const disabled = (activeFile === null);
+      btInputs.forEach(inp => inp.disabled = disabled);
+      btRunBtn.disabled = disabled;
+      btResults.innerHTML = '';
+      const msg = document.createElement('div');
+      msg.className = 'bt-empty';
+      msg.textContent = disabled ? 'No file open.' : 'Not run yet.';
+      btResults.appendChild(msg);
+      analysisBlock.style.display = 'none';
+      assessmentBlock.style.display = 'none';
+      suggBlock.style.display = 'none';
+    }
+
+    // Brief explanations shown on hover of each metric's info icon.
+    const metricInfo = {
+      'Net Profit': 'Total money made or lost over the test, after costs.',
+      'Return': 'Net profit as a percentage of your starting capital.',
+      'CAGR': 'Compound annual growth rate — the smoothed yearly return.',
+      'Trades': 'Total number of closed trades during the test.',
+      'Win Rate': 'Percentage of trades that closed profitably.',
+      'Winners': 'Number of trades that closed with a profit.',
+      'Losers': 'Number of trades that closed with a loss.',
+      'Avg Win': 'Average profit of a winning trade.',
+      'Avg Loss': 'Average loss of a losing trade.',
+      'Expectancy': 'Average profit or loss you can expect per trade.',
+      'Profit Factor': 'Gross profit / gross loss. Above 1 means profitable.',
+      'Max DD': 'Largest peak-to-trough equity drop — the worst losing stretch.',
+      'Sharpe': 'Return earned per unit of total volatility. Higher is better.',
+      'Sortino': 'Like Sharpe, but only penalises downside volatility.',
+      'Exposure': 'Percentage of time your capital was in the market.'
+    };
+
+    function statCard(key, value, sign) {
+      const card = document.createElement('div');
+      card.className = 'bt-stat';
+      const k = document.createElement('div');
+      k.className = 'k';
+      k.appendChild(document.createTextNode(key));
+      if (metricInfo[key]) {
+        const info = document.createElement('span');
+        info.className = 'bt-info';
+        info.textContent = 'ⓘ';                 // circled i
+        info.title = metricInfo[key];
+        k.appendChild(info);
+      }
+      const v = document.createElement('div');
+      v.className = 'v' + (sign > 0 ? ' pos' : sign < 0 ? ' neg' : '');
+      v.textContent = value;
+      card.appendChild(k); card.appendChild(v);
+      return card;
+    }
+
+    function runBacktest() {
+      if (activeFile === null) return;
+      // Dummy results (UI only) - random but plausible stats.
+      const capital = parseFloat(btInputs[0].value) || 10000;
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const s = Math.sign;
+
+      const retPct = rnd(-20, 60);
+      const netProfit = capital * retPct / 100;
+      const cagr = retPct * rnd(0.5, 1.1);
+      const trades = Math.round(rnd(30, 200));
+      const winRate = rnd(35, 65);
+      const winners = Math.round(trades * winRate / 100);
+      const losers = trades - winners;
+      const avgWin = rnd(80, 400);
+      const avgLoss = rnd(60, 300);
+      const expectancy = (winRate / 100) * avgWin - (1 - winRate / 100) * avgLoss;
+      const pf = rnd(0.7, 2.6);
+      const maxDD = rnd(5, 40);
+      const sharpe = rnd(-0.3, 2.5);
+      const sortino = sharpe * rnd(1.1, 1.6);
+      const exposure = rnd(20, 90);
+
+      // ----- Basic numbers -----
+      btResults.innerHTML = '';
+      [
+        ['Net Profit', '$' + netProfit.toFixed(0), s(netProfit)],
+        ['Return', retPct.toFixed(1) + '%', s(retPct)],
+        ['CAGR', cagr.toFixed(1) + '%', s(cagr)],
+        ['Trades', String(trades), 0],
+        ['Win Rate', winRate.toFixed(1) + '%', 0],
+        ['Winners', String(winners), 0],
+        ['Losers', String(losers), 0],
+        ['Avg Win', '$' + avgWin.toFixed(0), 1],
+        ['Avg Loss', '-$' + avgLoss.toFixed(0), -1],
+        ['Expectancy', '$' + expectancy.toFixed(1), s(expectancy)],
+        ['Profit Factor', pf.toFixed(2), pf >= 1 ? 1 : -1],
+        ['Max DD', '-' + maxDD.toFixed(1) + '%', -1],
+        ['Sharpe', sharpe.toFixed(2), s(sharpe)],
+        ['Sortino', sortino.toFixed(2), s(sortino)],
+        ['Exposure', exposure.toFixed(0) + '%', 0]
+      ].forEach(r => btResults.appendChild(statCard(r[0], r[1], r[2])));
+
+      // ----- AI analysis (narrative built from the numbers) -----
+      const grade = (sharpe > 1.5 && pf > 1.6) ? 'a strong'
+        : (sharpe > 0.8 && pf > 1.2) ? 'a modest' : 'a weak or negative';
+      const ddNote = maxDD > 25 ? 'a steep drawdown that would be hard to sit through'
+        : maxDD > 15 ? 'a moderate drawdown' : 'a well-contained drawdown';
+      analysisEl.textContent =
+        'On the ' + activeTf + ' timeframe for ' + symbol + ', ' + activeFile + ' turned $' + capital.toFixed(0) +
+        ' into $' + (capital + netProfit).toFixed(0) + ' (' + retPct.toFixed(1) + '% return) across ' +
+        trades + ' trades. A ' + winRate.toFixed(0) + '% win rate with a profit factor of ' + pf.toFixed(2) +
+        ' points to ' + grade + ' edge. Risk-adjusted return (Sharpe ' + sharpe.toFixed(2) + ') came with ' +
+        ddNote + ' of ' + maxDD.toFixed(1) + '%, and average expectancy is $' + expectancy.toFixed(1) + ' per trade.';
+
+      // ----- What's working vs. needs work (metric-by-metric verdict) -----
+      const good = [], bad = [];
+      const verdict = (label, isGood, goodText, badText) =>
+        (isGood ? good : bad).push([label, isGood ? goodText : badText]);
+
+      verdict('Return', retPct >= 15,
+        'Healthy total return of ' + retPct.toFixed(1) + '%.',
+        'Return is soft at ' + retPct.toFixed(1) + '%.');
+      verdict('Profit Factor', pf >= 1.4,
+        'Strong profit factor (' + pf.toFixed(2) + ') — gross wins clearly beat losses.',
+        'Profit factor is thin (' + pf.toFixed(2) + ') — wins barely cover losses.');
+      verdict('Risk-Adjusted', sharpe >= 1.2,
+        'Solid risk-adjusted return (Sharpe ' + sharpe.toFixed(2) + ').',
+        'Weak risk-adjusted return (Sharpe ' + sharpe.toFixed(2) + ').');
+      verdict('Drawdown', maxDD <= 18,
+        'Drawdown is well contained at ' + maxDD.toFixed(1) + '%.',
+        'Drawdown is large at ' + maxDD.toFixed(1) + '% — tough to sit through.');
+      verdict('Win Rate', winRate >= 45 && winRate <= 65,
+        'Balanced win rate (' + winRate.toFixed(0) + '%).',
+        'Win rate (' + winRate.toFixed(0) + '%) is outside the comfortable 45–65% band.');
+      verdict('Expectancy', expectancy > 0,
+        'Positive expectancy of $' + expectancy.toFixed(1) + ' per trade.',
+        'Negative expectancy ($' + expectancy.toFixed(1) + ' per trade).');
+      verdict('Sample Size', trades >= 45 && trades <= 150,
+        'Reasonable sample of ' + trades + ' trades.',
+        (trades < 45 ? 'Small sample (' + trades + ' trades) — low confidence.'
+                     : 'Overtrading (' + trades + ' trades) — costs add up.'));
+
+      function fillList(el, items) {
+        el.innerHTML = '';
+        if (items.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'bt-none';
+          li.textContent = '—';
+          el.appendChild(li);
+          return;
+        }
+        items.forEach(it => {
+          const li = document.createElement('li');
+          const b = document.createElement('b');
+          b.textContent = it[0] + ': ';
+          li.appendChild(b);
+          li.appendChild(document.createTextNode(it[1]));
+          el.appendChild(li);
+        });
+      }
+      fillList(goodList, good);
+      fillList(badList, bad);
+
+      // ----- Suggestions to improve (timeframe, SL, target, instrument, ...) -----
+      const tips = [];
+      if (maxDD > 25) tips.push('Drawdown is steep at ' + maxDD.toFixed(0) + '% — add a hard stop-loss or cut position size to cap risk.');
+      if (winRate < 45 && pf >= 1) tips.push('Low win rate but profitable — let winners run with a wider target or a trailing stop instead of a fixed target.');
+      if (winRate > 55 && pf < 1.3) tips.push('High win rate but weak profit factor — your losers are too large; tighten the stop-loss and exit losers sooner.');
+      if (sharpe < 1) tips.push('Returns are noisy (Sharpe ' + sharpe.toFixed(2) + ') — try a higher timeframe (e.g. 1H or 1D) to filter intraday noise.');
+      if (trades > 150) tips.push('High trade count (' + trades + ') bleeds profit via commission and slippage — add a signal filter to trade less but better.');
+      if (trades < 45) tips.push('Only ' + trades + ' trades — sample is small; validate on more history or a second instrument before trusting these stats.');
+      if (expectancy < 0) tips.push('Negative expectancy — the current SL/target ratio loses on average; revisit your reward-to-risk.');
+      // Always-on general pointers
+      tips.push('Test the same logic on a different instrument — this run is on ' + symbol + '; a real edge should hold elsewhere too.');
+      tips.push('Sweep stop-loss and target levels (1R / 2R / 3R) to find the reward-to-risk that maximises expectancy.');
+
+      suggList.innerHTML = '';
+      tips.slice(0, 6).forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        suggList.appendChild(li);
+      });
+
+      analysisBlock.style.display = '';
+      assessmentBlock.style.display = '';
+      suggBlock.style.display = '';
+    }
+
+    btRunBtn.addEventListener('click', runBacktest);
+
+    /* ----- Logic section <-> active file ----- */
+    function renderLogic() {
+      logicList.innerHTML = '';
+      const points = (activeFile !== null) ? (files[activeFile].logic || []) : [];
+      if (points.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'logic-empty';
+        li.style.listStyle = 'none';
+        li.style.marginLeft = '-18px';
+        li.textContent = (activeFile === null) ? 'No file open.' : 'No logic yet.';
+        logicList.appendChild(li);
+        return;
+      }
+      points.forEach(p => {
+        const li = document.createElement('li');
+        li.textContent = p;
+        logicList.appendChild(li);
+      });
+    }
+
+    /* ----- Chat <-> active file ----- */
+    function renderChat() {
+      chatLog.innerHTML = '';
+      if (activeFile === null) {
+        chatHeader.textContent = 'Chat';
+        chatInput.disabled = true;
+        chatSend.disabled = true;
+        chatInput.value = '';
+        const empty = document.createElement('div');
+        empty.className = 'chat-empty';
+        empty.textContent = 'No file open.\nOpen a file and its chat will be here, waiting to work its magic.';
+        chatLog.appendChild(empty);
+        return;
+      }
+
+      chatHeader.textContent = 'Chat — ' + activeFile;
+      chatInput.disabled = false;
+      chatSend.disabled = false;
+
+      const chat = files[activeFile].chat;
+      if (chat.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'chat-empty';
+        empty.textContent = 'New chat for ' + activeFile + '.\nSay something to get started.';
+        chatLog.appendChild(empty);
+        return;
+      }
+      chat.forEach(m => {
+        const el = document.createElement('div');
+        el.className = 'msg ' + m.who;
+        el.textContent = m.text;
+        chatLog.appendChild(el);
+      });
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    /* ----- Switch / create / close files ----- */
+    function openFile(name) {
+      activeFile = name;
+      renderFileSelect();
+      loadBacktester();
+      renderLogic();
+      renderChat();
+    }
+
+    fileSelect.addEventListener('change', () => {
+      if (fileSelect.value) openFile(fileSelect.value);
+    });
+
+    fileNewBtn.addEventListener('click', () => {
+      let name = prompt('New file name:', 'untitled.py');
+      if (!name) return;
+      name = name.trim();
+      if (!name) return;
+      if (!files[name]) files[name] = { chat: [], logic: [] };
+      openFile(name);
+    });
+
+    fileCloseBtn.addEventListener('click', () => {
+      // Deactivate the current file (kept in the list, can be reopened).
+      activeFile = null;
+      renderFileSelect();
+      loadBacktester();
+      renderLogic();
+      renderChat();
+    });
+
+    /* ----- Chat send (basic echo bot, per-file history) ----- */
+    function botReply(userText) {
+      const t = userText.toLowerCase();
+      if (t.includes('hello') || t.includes('hi')) return 'Hello there!';
+      if (t.includes('chart')) return 'The chart is in the top panel.';
+      if (t.includes('backtest') || t.includes('run')) return 'Set your params and hit Run Backtest.';
+      return 'You said: ' + userText;
+    }
+
+    function sendChat() {
+      if (activeFile === null) return;
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const chat = files[activeFile].chat;
+      chat.push({ who: 'user', text: text });
+      chatInput.value = '';
+      renderChat();
+      const forFile = activeFile;
+      setTimeout(() => {
+        files[forFile].chat.push({ who: 'bot', text: botReply(text) });
+        if (activeFile === forFile) renderChat();
+      }, 300);
+    }
+
+    chatSend.addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendChat();
+    });
+
+    /* ----- Initial render ----- */
+    renderFileSelect();
+    loadBacktester();
+    renderLogic();
+    renderChat();
+  </script>
+</body>
+</html>
